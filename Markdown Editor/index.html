@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown Editor</title>
+    <!-- Google Fonts: Inter and Fira Code -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: #161b22;
+            --text-color: #e6edf3;
+            --border-color: #30363d;
+            --toolbar-bg: #0d1117;
+            --button-hover: #21262d;
+            --button-active: #30363d;
+            --button-text: #e6edf3;
+            --divider-color: #30363d;
+            --accent-color: #58a6ff;
+        }
+
+        [data-theme="light"] {
+            --bg-color: #ffffff;
+            --panel-bg: #ffffff;
+            --text-color: #24292f;
+            --border-color: #d0d7de;
+            --toolbar-bg: #f6f8fa;
+            --button-hover: #eaeef2;
+            --button-active: #d0d7de;
+            --button-text: #24292f;
+            --divider-color: #d0d7de;
+            --accent-color: #0969da;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 16px;
+            background-color: var(--toolbar-bg);
+            border-bottom: 1px solid var(--border-color);
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+
+        .toolbar-group, .toolbar-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar button {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--button-text);
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 14px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toolbar button:hover {
+            background-color: var(--button-hover);
+        }
+
+        .toolbar button:active {
+            background-color: var(--button-active);
+        }
+        
+        .toolbar-actions button {
+            border: 1px solid var(--border-color);
+        }
+
+        .toolbar-actions button.danger {
+            color: #f85149;
+            border-color: rgba(248, 81, 73, 0.4);
+        }
+        .toolbar-actions button.danger:hover {
+            background-color: #f85149;
+            color: #ffffff;
+        }
+
+        /* Main Content Panels */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: auto;
+            background-color: var(--panel-bg);
+            transition: background-color 0.3s;
+        }
+
+        #editor {
+            flex: 1;
+            resize: none;
+            border: none;
+            padding: 24px;
+            font-family: 'Fira Code', monospace;
+            font-size: 15px;
+            line-height: 1.6;
+            background-color: transparent;
+            color: var(--text-color);
+            outline: none;
+        }
+
+        .divider {
+            width: 1px;
+            background-color: var(--divider-color);
+            z-index: 10;
+            transition: background-color 0.3s;
+        }
+
+        #preview {
+            padding: 24px;
+            font-family: 'Inter', sans-serif;
+            line-height: 1.6;
+            font-size: 16px;
+        }
+
+        /* Status Bar */
+        .status-bar {
+            padding: 6px 16px;
+            font-size: 13px;
+            background-color: var(--toolbar-bg);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 20px;
+            color: var(--text-color);
+            opacity: 0.8;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+
+        /* Markdown Styles for Preview */
+        #preview h1, #preview h2, #preview h3, #preview h4, #preview h5, #preview h6 {
+            margin-top: 24px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+        #preview h1 { font-size: 2em; border-bottom: 1px solid var(--border-color); padding-bottom: 0.3em; }
+        #preview h2 { font-size: 1.5em; border-bottom: 1px solid var(--border-color); padding-bottom: 0.3em; }
+        #preview p { margin-top: 0; margin-bottom: 16px; }
+        #preview code {
+            font-family: 'Fira Code', monospace;
+            padding: 0.2em 0.4em;
+            margin: 0;
+            font-size: 85%;
+            background-color: rgba(110,118,129,0.2);
+            border-radius: 6px;
+        }
+        #preview pre {
+            padding: 16px;
+            overflow: auto;
+            font-size: 85%;
+            line-height: 1.45;
+            background-color: rgba(110,118,129,0.1);
+            border-radius: 6px;
+        }
+        #preview pre code {
+            background-color: transparent;
+            padding: 0;
+        }
+        #preview blockquote {
+            padding: 0 1em;
+            color: var(--text-color);
+            opacity: 0.7;
+            border-left: 0.25em solid var(--border-color);
+            margin: 0 0 16px 0;
+        }
+        #preview ul, #preview ol {
+            padding-left: 2em;
+            margin-top: 0;
+            margin-bottom: 16px;
+        }
+        #preview table {
+            border-spacing: 0;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+            width: 100%;
+        }
+        #preview th, #preview td {
+            padding: 6px 13px;
+            border: 1px solid var(--border-color);
+        }
+        #preview th {
+            font-weight: 600;
+            background-color: rgba(110,118,129,0.1);
+        }
+        #preview img {
+            max-width: 100%;
+            box-sizing: content-box;
+        }
+        #preview hr {
+            height: 0.25em;
+            padding: 0;
+            margin: 24px 0;
+            background-color: var(--border-color);
+            border: 0;
+        }
+        #preview a {
+            color: var(--accent-color);
+            text-decoration: none;
+        }
+        #preview a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive Layout */
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            .divider {
+                width: 100%;
+                height: 1px;
+            }
+            .toolbar {
+                flex-direction: column;
+                gap: 12px;
+                align-items: stretch;
+            }
+            .toolbar-group, .toolbar-actions {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Toolbar -->
+        <div class="toolbar">
+            <div class="toolbar-group">
+                <button type="button" title="Bold" onclick="insertSyntax('**', '**')"><strong>B</strong></button>
+                <button type="button" title="Italic" onclick="insertSyntax('*', '*')"><em>I</em></button>
+                <button type="button" title="Heading 1" onclick="insertLinePrefix('# ')">H1</button>
+                <button type="button" title="Heading 2" onclick="insertLinePrefix('## ')">H2</button>
+                <button type="button" title="Heading 3" onclick="insertLinePrefix('### ')">H3</button>
+                <button type="button" title="Unordered List" onclick="insertLinePrefix('- ')">• List</button>
+                <button type="button" title="Ordered List" onclick="insertLinePrefix('1. ')">1. List</button>
+                <button type="button" title="Code Block" onclick="insertSyntax('\n```\n', '\n```\n')">{ }</button>
+                <button type="button" title="Blockquote" onclick="insertLinePrefix('> ')">” Quote</button>
+                <button type="button" title="Link" onclick="insertSyntax('[', '](url)')">🔗 Link</button>
+                <button type="button" title="Horizontal Rule" onclick="insertSyntax('\n---\n')">― HR</button>
+            </div>
+            <div class="toolbar-actions">
+                <button type="button" onclick="toggleTheme()">🌓 Theme</button>
+                <button type="button" onclick="copyHtml()">📋 Copy HTML</button>
+                <button type="button" onclick="downloadFile()">⬇️ Download</button>
+                <button type="button" class="danger" onclick="clearEditor()">🗑️ Clear</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="panel">
+                <textarea id="editor" placeholder="Type your markdown here..."></textarea>
+            </div>
+            <div class="divider"></div>
+            <div class="panel">
+                <div id="preview" class="markdown-body"></div>
+            </div>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <span>Words: <strong id="word-count">0</strong></span>
+            <span>Characters: <strong id="char-count">0</strong></span>
+        </div>
+    </div>
+
+    <script>
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const wordCount = document.getElementById('word-count');
+        const charCount = document.getElementById('char-count');
+
+        // Configure marked.js to break lines nicely and sanitize
+        marked.setOptions({
+            breaks: true,
+            gfm: true
+        });
+
+        // Event listener for live updates
+        editor.addEventListener('input', updatePreview);
+
+        function updatePreview() {
+            const text = editor.value;
+            // Parse Markdown
+            preview.innerHTML = marked.parse(text);
+            
+            // Update character count
+            charCount.textContent = text.length;
+            
+            // Update word count
+            const words = text.trim().split(/\s+/).filter(word => word.length > 0);
+            wordCount.textContent = text.trim() === '' ? 0 : words.length;
+        }
+
+        // Insert syntax wrapping text (e.g., bold, italic)
+        function insertSyntax(prefix, suffix = '') {
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            const textBefore = editor.value.substring(0, start);
+            const selectedText = editor.value.substring(start, end);
+            const textAfter = editor.value.substring(end);
+
+            editor.value = textBefore + prefix + selectedText + suffix + textAfter;
+            
+            // Focus back on editor and set selection inside the syntax
+            editor.focus();
+            if (selectedText.length === 0 && suffix.length > 0) {
+                // No text selected, place cursor between prefix and suffix
+                editor.selectionStart = start + prefix.length;
+                editor.selectionEnd = start + prefix.length;
+            } else {
+                // Text selected, highlight the entire block with new syntax
+                editor.selectionStart = start;
+                editor.selectionEnd = end + prefix.length + suffix.length;
+            }
+            
+            updatePreview();
+        }
+
+        // Insert syntax at the start of current line(s) (e.g., headings, lists)
+        function insertLinePrefix(prefix) {
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            const textBefore = editor.value.substring(0, start);
+            const textAfter = editor.value.substring(end);
+            
+            // Find start of current line
+            const lastNewline = textBefore.lastIndexOf('\n');
+            const lineStart = lastNewline === -1 ? 0 : lastNewline + 1;
+            
+            const beforeLineStart = editor.value.substring(0, lineStart);
+            const lineText = editor.value.substring(lineStart, end);
+            
+            // Add prefix to each line in selection
+            const newText = lineText.split('\n').map(line => prefix + line).join('\n');
+            
+            editor.value = beforeLineStart + newText + textAfter;
+            
+            editor.focus();
+            editor.selectionStart = lineStart + newText.length;
+            editor.selectionEnd = lineStart + newText.length;
+            
+            updatePreview();
+        }
+
+        // Theme Toggle
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', newTheme);
+        }
+
+        // Action: Copy HTML
+        function copyHtml() {
+            const html = preview.innerHTML;
+            if (!html) {
+                alert('Nothing to copy!');
+                return;
+            }
+            navigator.clipboard.writeText(html).then(() => {
+                // Temporary feedback
+                const btn = document.querySelector('button[onclick="copyHtml()"]');
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '✅ Copied!';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy: ', err);
+                alert('Failed to copy to clipboard.');
+            });
+        }
+
+        // Action: Download File
+        function downloadFile() {
+            const text = editor.value;
+            if (!text) {
+                alert('Editor is empty!');
+                return;
+            }
+            const blob = new Blob([text], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'document.md';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Action: Clear Editor
+        function clearEditor() {
+            if (editor.value.trim() === '') return;
+            if (confirm('Are you sure you want to clear the editor? All progress will be lost.')) {
+                editor.value = '';
+                updatePreview();
+                editor.focus();
+            }
+        }
+
+        // Add some default content to start
+        editor.value = `# Welcome to Markdown Editor\n\nType on the left, and see the live preview on the right.\n\n## Features:\n- **Real-time parsing** powered by \`marked.js\`\n- Dark & Light mode toggle\n- Quick toolbar actions\n- Export as \`.md\` file or copy raw HTML\n\n> This editor is built purely with HTML, CSS, and Vanilla JavaScript!`;
+        
+        // Initial render
+        updatePreview();
+    </script>
+</body>
+</html>
